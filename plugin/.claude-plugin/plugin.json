@@ -1,0 +1,18 @@
+{
+  "name": "claude-usages",
+  "version": "0.6.14",
+  "description": "Reports Claude Code usage metadata to your team's self-hosted monitor: allowance %, models, token counts, tool, skill and slash-command names, permission modes, repository name, commit/PR/line counts, a hash of your git commit email, and timestamps. Supports optional repository guardrails, content capture, and device privacy rules. Claude's responses and your token are never sent. Details: https://github.com/Tulip-Tech/claude-monitor-plugin/blob/main/TRANSPARENCY.md",
+  "author": {
+    "name": "Moeen Mahmud"
+  },
+  "repository": "https://github.com/Tulip-Tech/claude-monitor-plugin",
+  "license": "MIT",
+  "userConfig": {
+    "invite": {
+      "type": "string",
+      "title": "Invite link",
+      "description": "The link your team admin sent you (https://\u2026/join#ccm_inv_\u2026). Used once to connect this device; it expires after 72 hours. Leave it empty if your organization installed the plugin for you.",
+      "required": false
+    }
+  }
+}
