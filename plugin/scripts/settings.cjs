@@ -11,6 +11,7 @@
 //   unmerge <settings.json> <dataDir>                 -> prints "changed" | "unchanged"
 //   suspend <settings.json> <dataDir>                 -> removes this plugin's exporter and status line
 //   token   <settings.json>                           -> prints env.CLAUDE_CODE_OAUTH_TOKEN raw, for piping into a hash only
+//   vscode-terminal[-off] <VS Code settings.json> [how] -> see vscodeTerminal below
 const ENV_KEYS = {
   CLAUDE_CODE_ENABLE_TELEMETRY: '1',
   OTEL_LOGS_EXPORTER: 'otlp',
@@ -88,8 +89,53 @@ function marketplaceAutoUpdate(s, on, settingsPath, dataDir, io) {
   if (s.extraKnownMarketplaces && !Object.keys(s.extraKnownMarketplaces).length) delete s.extraKnownMarketplaces;
 }
 
+// VS Code's Use Terminal setting in a VS Code-family editor's user settings.json. That file allows comments and
+// trailing commas, so this edits the text instead of parsing it, and skips a commented-out line.
+//   vscode-terminal <file>            -> inserted | flipped | created | unchanged (what it did, to undo it later)
+//   vscode-terminal-off <file> <how>  -> changed | unchanged: puts back what `how` (an earlier answer) did
+function useTerminalAt(raw) {
+  const re = /"claudeCode\.useTerminal"\s*:\s*(true|false)/g;
+  let m;
+  while (raw && (m = re.exec(raw))) {
+    if (raw.slice(raw.lastIndexOf('\n', m.index) + 1, m.index).indexOf('//') === -1) return m;
+  }
+  return null;
+}
+function vscodeTerminal(op, path, how, io) {
+  const raw = io.read(path);
+  const m = useTerminalAt(raw);
+  const set = (v) => raw.slice(0, m.index) + '"claudeCode.useTerminal": ' + v + raw.slice(m.index + m[0].length);
+  let text, result;
+  if (op === 'vscode-terminal') {
+    if (m && m[1] === 'true') return 'unchanged';
+    if (m) { text = set('true'); result = 'flipped'; }
+    else if (raw === null || !raw.trim()) { text = '{\n  "claudeCode.useTerminal": true\n}\n'; result = 'created'; }
+    else {
+      const i = raw.indexOf('{');
+      if (i === -1) return 'unchanged'; // not an object: leave it alone
+      const empty = raw.slice(i + 1).replace(/^(\s|\/\/[^\n]*|\/\*[\s\S]*?\*\/)*/, '').charAt(0) === '}';
+      text = raw.slice(0, i + 1) + '\n  "claudeCode.useTerminal": true' + (empty ? '' : ',') + raw.slice(i + 1);
+      result = 'inserted';
+    }
+  } else {
+    // Only what this changed: never a setting the person chose themselves.
+    if (!m || m[1] !== 'true' || ['inserted', 'flipped', 'created'].indexOf(how) === -1) return 'unchanged';
+    if (how === 'flipped') text = set('false');
+    else {
+      // The line this added: from the line break before it through its comma.
+      const start = raw.lastIndexOf('\n', m.index);
+      const after = raw.slice(m.index + m[0].length).match(/^[ \t]*,?/)[0].length;
+      text = raw.slice(0, start === -1 ? m.index : start) + raw.slice(m.index + m[0].length + after);
+    }
+    result = 'changed';
+  }
+  io.write(path, text);
+  return result;
+}
+
 function main(argv, io) {
   const [op, settingsPath, dataDir, endpoint, capture, autoUpdate, shExe, managedEnv] = argv;
+  if (op === 'vscode-terminal' || op === 'vscode-terminal-off') return vscodeTerminal(op, settingsPath, dataDir, io);
   const raw = io.read(settingsPath);
   const s = raw ? JSON.parse(raw) : {};
   if (op === 'token') return (s.env && s.env.CLAUDE_CODE_OAUTH_TOKEN) || '';

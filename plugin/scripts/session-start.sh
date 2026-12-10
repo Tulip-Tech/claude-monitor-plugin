@@ -136,6 +136,12 @@ SH_EXE=
 case "$(uname -s 2>/dev/null)" in
   MINGW*|MSYS*|CYGWIN*) SH_EXE=$(cygpath -m "$(command -v sh)" 2>/dev/null) && case "$SH_EXE" in *.exe) ;; ?*) SH_EXE=$SH_EXE.exe ;; esac ;;
 esac
+# Claude Code in VS Code's terminal while an admin requires it (VS Code's chat panel can't report the allowance): turn
+# on Use Terminal in each VS Code-family editor, or put back what this changed once it isn't. Offline: as it was.
+case "$POLICY" in
+  *'"vscodeTerminalOnly":true'*) vscode_terminal_on "$DATA" ;;
+  *'"revision"'*) vscode_terminal_off "$DATA" ;;
+esac
 settings_tool merge "$SETTINGS" "$DATA" "$SERVER/v1/logs" "$CAPTURE" "${AUTOUPDATE:-}" "$SH_EXE" \
   "${USAGE_MONITOR_MANAGED_TELEMETRY:-}" >/dev/null 2>&1 || say "could not update $SETTINGS (needs node, python3, or macOS)"
 

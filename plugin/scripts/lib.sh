@@ -73,6 +73,7 @@ write_guard_policy() {
     printf 'NOREPO=%s\n' "${_gp_no:-off}"
     case "$_gp_json" in *'"workOnly":true'*) printf 'WORK_ONLY=1\n' ;; esac
     case "$_gp_json" in *'"monitoringExcluded":true'*) printf 'EXCLUDED=1\n' ;; esac
+    case "$_gp_json" in *'"vscodeTerminalOnly":true'*) printf 'VSCODE_TERMINAL=1\n' ;; esac
     if [ -n "$_gp_ns" ]; then
       printf '%s\n' "$_gp_ns" | tr ',' '\n' | sed -E 's/^[[:space:]]*"//; s/"[[:space:]]*$//' | tr '[:upper:]' '[:lower:]' | while IFS= read -r _ns; do
         [ -n "$_ns" ] && printf 'NS=%s\n' "$_ns"
@@ -223,6 +224,52 @@ device_host() {
   HOST=$(hostname 2>/dev/null || uname -n)
   HOST=$(printf '%s' "$HOST" | sed 's/\.local$//' | tr -cd 'A-Za-z0-9 ._-' | cut -c1-60)
   OS=$(uname -s 2>/dev/null | tr -cd 'A-Za-z0-9 ._-' | cut -c1-40)
+}
+
+# --- Claude Code in VS Code's terminal, while an admin requires it (policy vscodeTerminalOnly). VS Code's chat panel
+# doesn't run the status line, so it can't report the account's allowance; Claude Code in the terminal does.
+# VS Code's Use Terminal setting (claudeCode.useTerminal) makes the Claude icon open the terminal. $1/vscode_terminal
+# lists "<how> <settings file>" for each change, so turning the policy off undoes exactly those.
+vscode_settings_files() {
+  for _vs_base in "$HOME/Library/Application Support" "${XDG_CONFIG_HOME:-$HOME/.config}" \
+    ${APPDATA:+"$(cygpath -u "$APPDATA" 2>/dev/null || printf '%s' "$APPDATA")"}; do
+    for _vs_app in Code "Code - Insiders" Cursor Windsurf VSCodium; do
+      [ -d "$_vs_base/$_vs_app/User" ] && printf '%s\n' "$_vs_base/$_vs_app/User/settings.json"
+    done
+  done
+}
+# Terminal mode runs `claude`, the standalone CLI (VS Code's chat panel has its own copy).
+claude_cli() {
+  command -v claude >/dev/null 2>&1 && return 0
+  for _cc in "$HOME/.local/bin/claude" "$HOME/.local/bin/claude.exe" /opt/homebrew/bin/claude /usr/local/bin/claude; do
+    [ -x "$_cc" ] && return 0
+  done
+  return 1
+}
+vscode_terminal_on() { # $1 data dir. 1 when the claude command is missing, so terminal mode couldn't start
+  claude_cli || return 1
+  vscode_settings_files | while IFS= read -r _vs_f; do
+    _vs_how=$(settings_tool vscode-terminal "$_vs_f" 2>/dev/null)
+    case "$_vs_how" in inserted|flipped|created) printf '%s %s\n' "$_vs_how" "$_vs_f" >> "$1/vscode_terminal" ;; esac
+  done
+  return 0
+}
+vscode_terminal_off() { # $1 data dir
+  [ -s "$1/vscode_terminal" ] || return 0
+  while IFS= read -r _vs_line; do
+    settings_tool vscode-terminal-off "${_vs_line#* }" "${_vs_line%% *}" > /dev/null 2>&1
+  done < "$1/vscode_terminal"
+  rm -f "$1/vscode_terminal"
+}
+# The prompt gate: refuses a prompt from VS Code's chat panel while required, after turning Use Terminal on.
+vscode_gate() { # $1 data dir
+  [ "${CLAUDE_CODE_ENTRYPOINT:-}" = claude-vscode ] || return 0
+  grep -qx 'VSCODE_TERMINAL=1' "$1/guard-policy" 2>/dev/null || return 0
+  grep -qx 'EXCLUDED=1' "$1/guard-policy" 2>/dev/null && return 0
+  if vscode_terminal_on "$1"; then
+    gate_block "your organization runs Claude Code in VS Code's terminal, where it can report the account's allowance. Use Terminal is now on: click the Claude icon again, or run claude in VS Code's terminal."
+  fi
+  gate_block "your organization runs Claude Code in VS Code's terminal, where it can report the account's allowance. Install the claude command (https://code.claude.com/docs/en/setup), then click the Claude icon again."
 }
 
 # --- Company scope: the plugin acts only while Claude Code uses the company's Claude organization. A personal plan

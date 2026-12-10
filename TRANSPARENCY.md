@@ -144,6 +144,19 @@ for folders with no git repository). When enabled, the plugin checks the session
   `claude-usages:` explanation. Only the hook name, action, reason, normalized remote (if any), and tool name are
   reported to the server (`POST /api/agent/guard`) — never your prompt, file paths, or command arguments.
 
+## Claude Code in VS Code's terminal (optional)
+
+VS Code's chat panel doesn't pass the account's 5-hour and weekly allowance to the plugin; Claude Code in VS Code's
+terminal does. A superadmin can turn on **Require Claude Code in VS Code's terminal** in Settings. While it's on:
+
+- At session start the plugin sets `"claudeCode.useTerminal": true` (VS Code's **Use Terminal** setting) in the user
+  settings of each VS Code, Cursor, Windsurf and VSCodium install on your computer, once the `claude` command is
+  installed. It changes only that line, keeps your comments, and records which files it changed. When the switch goes
+  off, or you run `uninstall.sh`, it puts back exactly what it changed, including your own earlier choice.
+- A prompt from VS Code's chat panel is refused (exit `2`) with a `claude-usages:` line saying why and what to click.
+  The plugin tells the chat panel apart by the `CLAUDE_CODE_ENTRYPOINT` value Claude Code gives its hooks.
+  Nothing is sent to the monitor for this, and the terminal, the desktop app and other editors aren't affected.
+
 ## Plugin updates
 
 Your organization installs the plugin through Claude Code managed settings, from the public repository

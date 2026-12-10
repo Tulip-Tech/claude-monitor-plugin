@@ -1,6 +1,7 @@
 #!/bin/sh
 # claude-usages UserPromptSubmit hook:
-# 0) the pairing gate: only a device paired to its person's work account may use the company's Claude (exit 2)
+# 0) the pairing gate: only a device paired to its person's work account may use the company's Claude (exit 2),
+#    and, while an admin requires it, Claude Code in VS Code's terminal rather than its chat panel (exit 2)
 # 1) enforces admin repository guard (off / warn / block with exit 2 before any Anthropic API call)
 # 2) labels a prompt ON THIS DEVICE and reports only the category (never prompt text)
 . "$(dirname "$0")/lib.sh"
@@ -16,6 +17,7 @@ CWD=$(printf '%s' "$RAW_INPUT" | sed -n 's/.*"cwd" *: *"\([^"]*\)".*/\1/p')
 
 # --- 1. Repository guard (blocks with exit 2 before tokens are spent when admin enables block mode) ---
 load_guard_policy "$DATA"
+vscode_gate "$DATA"
 if [ "$GUARD_OUTSIDE" != off ] || [ "$GUARD_NOREPO" != off ]; then
   if [ -n "$CWD" ] && [ -d "$CWD" ]; then
     eval_dir_guard "$CWD" "$DATA/guard-policy"

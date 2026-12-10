@@ -9,6 +9,7 @@ for DATA in "$@"; do
   [ -d "$DATA" ] || continue
   FOUND=1
   echo "settings ($DATA): $(settings_tool unmerge "$SETTINGS" "$DATA")"
+  vscode_terminal_off "$DATA" # VS Code's Use Terminal, where this plugin turned it on
 done
 [ -n "$FOUND" ] || { echo "plugin data dir not found; pass it as the first argument"; exit 1; }
 echo "backup of the original settings (if any): $SETTINGS.usage-monitor-backup"

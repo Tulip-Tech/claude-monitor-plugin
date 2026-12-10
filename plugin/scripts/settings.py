@@ -97,7 +97,56 @@ def marketplace_auto_update(s, on, settings_path, data_dir):
     if "extraKnownMarketplaces" in s and not s["extraKnownMarketplaces"]:
         del s["extraKnownMarketplaces"]
 
+USE_TERMINAL = re.compile(r'"claudeCode\.useTerminal"\s*:\s*(true|false)')
+
+
+def use_terminal_at(raw):
+    """Same as useTerminalAt in settings.cjs."""
+    for m in USE_TERMINAL.finditer(raw or ""):
+        if "//" not in raw[raw.rfind("\n", 0, m.start()) + 1:m.start()]:
+            return m
+    return None
+
+
+def vscode_terminal(op, path, how=""):
+    """Same as vscodeTerminal in settings.cjs."""
+    raw = read(path)
+    m = use_terminal_at(raw)
+
+    def set_to(v):
+        return raw[:m.start()] + '"claudeCode.useTerminal": ' + v + raw[m.end():]
+
+    if op == "vscode-terminal":
+        if m and m.group(1) == "true":
+            return "unchanged"
+        if m:
+            text, result = set_to("true"), "flipped"
+        elif raw is None or not raw.strip():
+            text, result = '{\n  "claudeCode.useTerminal": true\n}\n', "created"
+        else:
+            i = raw.find("{")
+            if i == -1:
+                return "unchanged"
+            empty = re.sub(r"^(\s|//[^\n]*|/\*[\s\S]*?\*/)*", "", raw[i + 1:])[:1] == "}"
+            text = raw[:i + 1] + '\n  "claudeCode.useTerminal": true' + ("" if empty else ",") + raw[i + 1:]
+            result = "inserted"
+    else:
+        if not m or m.group(1) != "true" or how not in ("inserted", "flipped", "created"):
+            return "unchanged"
+        if how == "flipped":
+            text = set_to("false")
+        else:
+            start = raw.rfind("\n", 0, m.start())
+            after = len(re.match(r"[ \t]*,?", raw[m.end():]).group(0))
+            text = raw[:m.start() if start == -1 else start] + raw[m.end() + after:]
+        result = "changed"
+    write(path, text)
+    return result
+
+
 def main(op, settings_path, data_dir=None, endpoint=None, capture="", auto_update="", sh_exe="", managed_env=""):
+    if op in ("vscode-terminal", "vscode-terminal-off"):
+        return vscode_terminal(op, settings_path, data_dir or "")
     raw = read(settings_path)
     s = json.loads(raw) if raw else {}
     if op == "token":
