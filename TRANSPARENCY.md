@@ -40,6 +40,11 @@ They're also blocked while the monitor can't be reached, unless an admin switche
 - For each device you pair: the email that confirmed it and when, plus the computer name, OS, plugin version and IP
   address the device sent when it asked. The pairing request itself (its codes stored only as hashes) is deleted two
   days after it expires.
+- Which company Claude account the device uses, when the monitor can't tell: Claude Code on a setup token doesn't
+  report it, so the pair page asks. You pick from account names (your team's, ones you hold or use, and shared ones),
+  or answer that you sign in with your own Claude login or aren't sure, and nothing is stored. Your pick only tells the
+  monitor which account's allowance the device's usage counts against. If Claude Code later reports an account, that
+  one is used instead.
 - Admins who sign in to the dashboard with Microsoft: their email and IP in the audit log, for each sign-in and each
   failed attempt.
 
