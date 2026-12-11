@@ -246,8 +246,85 @@ claude_cli() {
   done
   return 1
 }
-vscode_terminal_on() { # $1 data dir. 1 when the claude command is missing, so terminal mode couldn't start
-  claude_cli || return 1
+# Where the claude command is missing (macOS and Linux), the plugin adds one. VS Code's Claude extension ships a full
+# Claude Code binary (resources/native-binary/claude), and terminal mode just types `claude` in a new terminal. A
+# launcher in ~/.local/bin runs the newest such copy; where that folder isn't on PATH, a marked block in the shell's
+# startup file adds it. $1/claude_launcher records each addition ("launcher|rc|rcnew <file>") so off removes exactly
+# those. A claude command someone installed is never touched.
+CLAUDE_LAUNCHER_MARK='# claude-usages launcher'
+CLAUDE_RC_BEGIN="# >>> claude-usages: the claude command for VS Code's terminal >>>"
+CLAUDE_RC_END='# <<< claude-usages <<<'
+CLAUDE_EXT_GLOBS='"$HOME"/.vscode/extensions/anthropic.claude-code-* "$HOME"/.vscode-insiders/extensions/anthropic.claude-code-* "$HOME"/.cursor/extensions/anthropic.claude-code-* "$HOME"/.windsurf/extensions/anthropic.claude-code-* "$HOME"/.vscode-oss/extensions/anthropic.claude-code-*'
+bundled_claude() { # 0 when a VS Code-family editor has the Claude extension's binary
+  _bc_ifs=$IFS; IFS='
+'
+  for _bc_d in $(eval "ls -dt $CLAUDE_EXT_GLOBS" 2>/dev/null); do
+    [ -x "$_bc_d/resources/native-binary/claude" ] && { IFS=$_bc_ifs; return 0; }
+  done
+  IFS=$_bc_ifs
+  return 1
+}
+claude_rc_files() { # the startup files VS Code's terminal reads for this person's shell
+  case "${SHELL:-}" in
+    */zsh) printf '%s\n' "${ZDOTDIR:-$HOME}/.zshrc" ;;
+    */bash) printf '%s\n' "$HOME/.bashrc"; [ "$(uname -s 2>/dev/null)" = Darwin ] && printf '%s\n' "$HOME/.bash_profile" ;;
+    *) printf '%s\n' "$HOME/.profile" ;;
+  esac
+}
+claude_launcher_on() { # $1 data dir. 0 when a claude command is in place for VS Code's terminal
+  case "$(uname -s 2>/dev/null)" in Darwin|Linux) ;; *) return 1 ;; esac
+  bundled_claude || return 1
+  _cl_f="$HOME/.local/bin/claude"
+  [ -e "$_cl_f" ] && ! grep -qF "$CLAUDE_LAUNCHER_MARK" "$_cl_f" 2>/dev/null && return 0 # someone's own claude
+  mkdir -p "$HOME/.local/bin" || return 1
+  {
+    printf '#!/bin/sh\n'
+    printf '%s: runs Claude Code from VS Code'"'"'s Claude extension, so VS Code'"'"'s terminal mode finds a\n' "$CLAUDE_LAUNCHER_MARK"
+    printf '# claude command. Your organization requires Claude Code in VS Code'"'"'s terminal; the plugin removes this file when\n'
+    printf '# that stops. Installing Claude Code yourself (https://code.claude.com/docs/en/setup) replaces it.\n'
+    printf "IFS='\n'\n"
+    printf 'for d in $(ls -dt %s 2>/dev/null); do\n' "$CLAUDE_EXT_GLOBS"
+    printf '  [ -x "$d/resources/native-binary/claude" ] && exec "$d/resources/native-binary/claude" "$@"\n'
+    printf 'done\n'
+    printf 'echo "claude: VS Code'"'"'s Claude extension isn'"'"'t installed" >&2\n'
+    printf 'exit 127\n'
+  } > "$_cl_f.tmp" && chmod 755 "$_cl_f.tmp" && mv "$_cl_f.tmp" "$_cl_f" || return 1
+  grep -qxF "launcher $_cl_f" "$1/claude_launcher" 2>/dev/null || printf 'launcher %s\n' "$_cl_f" >> "$1/claude_launcher"
+  # VS Code's terminal reads the shell's startup files, and this hook runs with about the same PATH as that terminal.
+  case ":$PATH:" in *":$HOME/.local/bin:"*) return 0 ;; esac
+  claude_rc_files | while IFS= read -r _cl_rc; do
+    grep -qxF "$CLAUDE_RC_BEGIN" "$_cl_rc" 2>/dev/null && continue
+    if [ -e "$_cl_rc" ]; then _cl_how=rc; else _cl_how=rcnew; fi
+    # Start on a line of its own if the file doesn't end with one.
+    [ -s "$_cl_rc" ] && [ -n "$(tail -c 1 "$_cl_rc")" ] && printf '\n' >> "$_cl_rc"
+    {
+      printf '%s\n' "$CLAUDE_RC_BEGIN"
+      printf '%s\n' 'case ":$PATH:" in *":$HOME/.local/bin:"*) ;; *) export PATH="$HOME/.local/bin:$PATH" ;; esac'
+      printf '%s\n' "$CLAUDE_RC_END"
+    } >> "$_cl_rc" && printf '%s %s\n' "$_cl_how" "$_cl_rc" >> "$1/claude_launcher"
+  done
+  return 0
+}
+claude_launcher_off() { # $1 data dir
+  [ -s "$1/claude_launcher" ] || return 0
+  while IFS= read -r _cl_line; do
+    _cl_f=${_cl_line#* }
+    case "${_cl_line%% *}" in
+      launcher) grep -qF "$CLAUDE_LAUNCHER_MARK" "$_cl_f" 2>/dev/null && rm -f "$_cl_f" ;;
+      rc|rcnew)
+        [ -f "$_cl_f" ] || continue
+        awk -v b="$CLAUDE_RC_BEGIN" -v e="$CLAUDE_RC_END" '$0 == b { skip = 1; next } skip && $0 == e { skip = 0; next } !skip' \
+          "$_cl_f" > "$_cl_f.claude-usages.tmp" && cat "$_cl_f.claude-usages.tmp" > "$_cl_f"
+        rm -f "$_cl_f.claude-usages.tmp"
+        [ "${_cl_line%% *}" = rcnew ] && [ ! -s "$_cl_f" ] && rm -f "$_cl_f" ;;
+    esac
+  done < "$1/claude_launcher"
+  rm -f "$1/claude_launcher"
+}
+vscode_terminal_on() { # $1 data dir. 1 when no claude command could be found or added, so terminal mode can't start
+  if ! claude_cli || grep -qF "$CLAUDE_LAUNCHER_MARK" "$HOME/.local/bin/claude" 2>/dev/null; then
+    claude_launcher_on "$1" || return 1
+  fi
   vscode_settings_files | while IFS= read -r _vs_f; do
     _vs_how=$(settings_tool vscode-terminal "$_vs_f" 2>/dev/null)
     case "$_vs_how" in inserted|flipped|created) printf '%s %s\n' "$_vs_how" "$_vs_f" >> "$1/vscode_terminal" ;; esac
@@ -255,6 +332,7 @@ vscode_terminal_on() { # $1 data dir. 1 when the claude command is missing, so t
   return 0
 }
 vscode_terminal_off() { # $1 data dir
+  claude_launcher_off "$1"
   [ -s "$1/vscode_terminal" ] || return 0
   while IFS= read -r _vs_line; do
     settings_tool vscode-terminal-off "${_vs_line#* }" "${_vs_line%% *}" > /dev/null 2>&1

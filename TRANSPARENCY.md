@@ -155,9 +155,13 @@ VS Code's chat panel doesn't pass the account's 5-hour and weekly allowance to t
 terminal does. A superadmin can turn on **Require Claude Code in VS Code's terminal** in Settings. While it's on:
 
 - At session start the plugin sets `"claudeCode.useTerminal": true` (VS Code's **Use Terminal** setting) in the user
-  settings of each VS Code, Cursor, Windsurf and VSCodium install on your computer, once the `claude` command is
-  installed. It changes only that line, keeps your comments, and records which files it changed. When the switch goes
-  off, or you run `uninstall.sh`, it puts back exactly what it changed, including your own earlier choice.
+  settings of each VS Code, Cursor, Windsurf and VSCodium install on your computer. It changes only that line, keeps
+  your comments, and records which files it changed. When the switch goes off, or you run `uninstall.sh`, it puts back
+  exactly what it changed, including your own earlier choice.
+- Terminal mode runs the `claude` command. If you don't have one (macOS and Linux), the plugin adds `~/.local/bin/claude`,
+  a short script that runs the copy of Claude Code already inside VS Code's Claude extension; nothing is downloaded. If
+  `~/.local/bin` isn't on your PATH, it adds a block marked `claude-usages` to your shell's startup file (`.zshrc`,
+  `.bashrc`, or `.profile`). It never replaces a `claude` you installed, and it removes both when the switch goes off.
 - A prompt from VS Code's chat panel is refused (exit `2`) with a `claude-usages:` line saying why and what to click.
   The plugin tells the chat panel apart by the `CLAUDE_CODE_ENTRYPOINT` value Claude Code gives its hooks.
   Nothing is sent to the monitor for this, and the terminal, the desktop app and other editors aren't affected.
