@@ -16,6 +16,7 @@ INPUT=$(cat)
 SID=$(printf '%s' "$INPUT" | sed -n 's/.*"session_id" *: *"\([A-Za-z0-9_-]*\)".*/\1/p')
 # Only for the company's Claude organization: a personal plan on this machine is left entirely alone.
 find "$DATA/scope" -type f -mtime +2 -exec rm -f {} \; 2>/dev/null
+learn_org_uuid "$DATA" # before the first pairing, so a personal login with a company email address isn't taken for ours
 company_scope "$DATA" "$SID" || exit 0
 mkdir -p "$DATA/bin"
 rm -f "$DATA/pairing_off" "$DATA/excluded" # learnt again below

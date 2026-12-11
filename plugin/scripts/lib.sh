@@ -364,25 +364,51 @@ account_of() {
     "$(printf '%s' "$ao_obj" | sed -n 's/.*"emailAddress" *: *"\([^"]*\)".*/\1/p' | tr '[:upper:]' '[:lower:]')"
 }
 
+# A session that doesn't use the claude.ai login recorded in .claude.json: a setup token, an API key (or a helper that
+# makes one), or another provider. That record then says nothing about the session's organization.
+other_credential() {
+  [ -n "${CLAUDE_CODE_OAUTH_TOKEN:-}${ANTHROPIC_API_KEY:-}${ANTHROPIC_AUTH_TOKEN:-}" ] && return 0
+  case "${CLAUDE_CODE_USE_BEDROCK:-}${CLAUDE_CODE_USE_VERTEX:-}${CLAUDE_CODE_USE_FOUNDRY:-}" in *1*|*true*) return 0 ;; esac
+  grep -q '"apiKeyHelper"' "${CLAUDE_CONFIG_DIR:-$HOME/.claude}/settings.json" 2>/dev/null
+}
+
+# The company's org UUID from the monitor (CLAUDE_ORG_UUID, in its public plugin config), for a device that hasn't
+# paired yet; after pairing, every status check refreshes it. A monitor without one is asked again a day later.
+learn_org_uuid() { # $1 data dir
+  [ -n "${USAGE_MONITOR_ORG_UUID:-}" ] || [ -s "$1/org_uuid" ] && return 0
+  [ -n "$(find "$1/org_uuid_none" -mmin -1440 2>/dev/null)" ] && return 0
+  lo_server=$(cat "$1/server_url" 2>/dev/null)
+  [ -n "$lo_server" ] || lo_server=$(printf '%s' "${USAGE_MONITOR_URL:-$PAIR_DEFAULT_SERVER}" | tr -d ' \r\n"\\' | sed 's:/*$::')
+  usable_server "$lo_server" || return 0
+  lo_cfg=$(curl -s -m 3 "$lo_server/api/plugin-config" 2>/dev/null) || return 0
+  lo_org=$(printf '%s' "$lo_cfg" | sed -n 's/.*"orgUuid" *: *"\([A-Za-z0-9-]*\)".*/\1/p')
+  if [ -n "$lo_org" ]; then printf '%s' "$lo_org" > "$1/org_uuid"
+  else case "$lo_cfg" in *'"repositoryUrl"'*) : > "$1/org_uuid_none" ;; esac
+  fi
+}
+
 # company, personal or unknown. The company's org UUID: USAGE_MONITOR_ORG_UUID (managed settings env), else what the
-# monitor said last ($DATA/org_uuid, from CLAUDE_ORG_UUID on the server). Without either, the email domain decides
+# monitor said ($DATA/org_uuid, from CLAUDE_ORG_UUID on the server). Without either, the email domain decides
 # (USAGE_MONITOR_EMAIL_DOMAIN, default tulip-tech.com).
 scope_now() {
   sn_want=${USAGE_MONITOR_ORG_UUID:-$(cat "$1/org_uuid" 2>/dev/null)}
   sn_acct=
-  # A setup token overrides the login recorded in .claude.json, so that record says nothing about this session.
-  [ -n "${CLAUDE_CODE_OAUTH_TOKEN:-}" ] || sn_acct=$(account_of)
+  other_credential || sn_acct=$(account_of)
   sn_org=${sn_acct%% *}
   sn_mail=${sn_acct#* }
   if [ -n "$sn_org" ] && [ -n "$sn_want" ]; then
     if [ "$sn_org" = "$sn_want" ]; then echo company; else echo personal; fi
   elif [ -n "$sn_mail" ]; then
     case "$sn_mail" in *@"${USAGE_MONITOR_EMAIL_DOMAIN:-tulip-tech.com}") echo company ;; *) echo personal ;; esac
-  elif [ -n "${USAGE_MONITOR_ORG_UUID:-}" ]; then
-    echo company # no readable account (a setup token), but the organization's managed settings put it here: fail closed
-  elif [ -s "$1/token" ] || [ -n "${CLAUDE_PLUGIN_OPTION_INVITE:-}${USAGE_MONITOR_JOIN_LINK:-}" ]; then
-    echo company # no readable account (a setup token), but an admin's invite or credential put this device here
+  elif [ -n "${USAGE_MONITOR_ORG_UUID:-}${USAGE_MONITOR_JOIN_LINK:-}" ]; then
+    # No readable account, but the organization's managed settings reached this session (they reach only sessions
+    # on its own credentials): fail closed.
+    echo company
+  elif [ -z "$sn_want" ] && { [ -s "$1/token" ] || [ -n "${CLAUDE_PLUGIN_OPTION_INVITE:-}" ]; }; then
+    # A monitor not limited to one organization: an admin's invite or credential put this device here.
+    echo company
   else
+    # A setup token, an API key or another provider that the company's managed settings didn't reach: not ours.
     echo unknown
   fi
 }

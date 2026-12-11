@@ -8,7 +8,11 @@ and drops the rest on arrival.
 **Only the company's Claude organization.** The plugin acts only while Claude Code uses the company's Claude
 organization. It reads which account Claude Code signed in with (`oauthAccount` in `~/.claude.json`) on your computer
 and never sends it. With another organization, such as a personal plan on the same computer, it does nothing: no
-reports, no pairing prompt, no blocking. The server also drops telemetry that names another organization.
+reports, no pairing prompt, no blocking. That holds for a personal plan signed in with your work email address too:
+before your computer has paired, the plugin asks the monitor which organization is the company's, rather than going by
+the email. A session on a setup token or an API key (from another organization, or Bedrock, Vertex and the like) counts
+as the company's only if the company's managed settings reached it, which Claude Code does only for the company's own
+credentials. The server also drops telemetry that names another organization.
 
 **Two levels.** Usage metadata (the first table below) is collected by default. Content (your prompts, the
 commands Claude runs, file contents, diffs and more) is collected only while a superadmin has switched it on.
