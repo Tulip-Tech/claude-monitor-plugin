@@ -22,17 +22,20 @@ Every switch starts off and applies from the device's next session.
 ## Device privacy
 
 An active superadmin can link their dashboard account to their People record. For devices assigned to that person,
-the monitor discards prompt text and session telemetry outside the configured work repositories.
-It also discards session telemetry with a missing repository. Account-wide allowance readings and device heartbeats
-still contribute to monitoring. Account readings can include usage from sessions the server discarded. Repository guard
-settings still apply, and enabled tools, traces, and errors in work repositories can contain text also used in a prompt.
+the monitor discards all prompt text, and discards session telemetry from outside the configured work repositories or
+with no repository. It still records the account-wide allowance readings and device heartbeats, so an account's
+readings can include usage from sessions the server discarded. Repository guard settings still apply, and in work
+repositories the tool, trace and error content that is switched on can contain text that was also in a prompt.
 
-The server operator can set `DEVICE_HOSTNAME_LIST` to a comma-separated list of enrolled hostnames. Matching
-ignores case. The server refuses enrollment and telemetry from matching devices, including allowance readings and
-heartbeats. At the next session with the current plugin, devices suspend the monitor's exporter and status-line reporting.
-These rules apply to new telemetry. The server enforces them on arrival, including for older plugins and cached policy.
-Claude Code's native exporter can still send outside-work events for the server to discard. Independent Git provider
-sync and existing data follow their existing settings and retention periods.
+The server operator can also list enrolled hostnames in `DEVICE_HOSTNAME_LIST` (comma-separated, case doesn't
+matter). The server refuses enrollment and all telemetry from those devices, allowance readings and heartbeats
+included, and from their next session on the current plugin the devices suspend the monitor's exporter and
+status-line reporting.
+
+Both rules cover telemetry that arrives after they're set. The server applies them on arrival, so they hold for older
+plugins and for devices running on a cached policy too. Claude Code's own exporter can still send outside-work events,
+which the server discards. Git provider sync, which the server runs on its own, and data already stored keep their own
+settings and retention periods.
 
 ## Your work identity (Microsoft sign-in and pairing)
 
@@ -63,9 +66,9 @@ kept as long as your People record (until an admin removes or merges it).
 
 Only authorized admins. Superadmins see everything. A lead sees only the people a superadmin has assigned to them
 (their usage, sessions, repositories, commits and alerts, and the allowance of the Claude accounts their devices use),
-and can't change anything. Leads cannot see captured content unless a superadmin explicitly turns that permission on,
-and then only their own people's. Teammates don't have
-dashboard access, and the monitor shares nothing with anyone else, with three exceptions:
+and can't change anything. Leads can't see captured content unless a superadmin turns that permission on, and then
+only their own people's. Teammates don't have dashboard access, and the monitor shares nothing with anyone else, with
+three exceptions:
 
 - A superadmin can connect an internal Slack, Discord, or webhook channel for operational alerts, such as disabled
   hooks or outside-repo blocks.
@@ -90,10 +93,10 @@ How long it's kept:
 - Database backups, taken on the monitor's server before each update: the newest 10.
 
 When the server operator enables `SADMIN_ALLOWED_DANGEROUS_ACTION`, superadmins can permanently delete session
-telemetry from a person's profile. The monitor keeps a hashed identifier to prevent old or continuing exports
-from restoring those records, plus an audit entry with the
-administrator, person, and record counts. Account-wide readings, independently synced Git records, and the
-existing administrative alert and audit history follow their own retention rules.
+telemetry from a person's profile. The monitor keeps a hashed identifier for each deleted session, so old or
+ongoing exports can't bring those records back, and an audit entry naming the administrator, the person and the record counts.
+Account-wide readings, Git records from the server's own sync, and the admin alerts and audit log already kept follow
+their own retention rules.
 
 ## Monthly summaries for the performance system
 
@@ -184,9 +187,8 @@ Leads can't use it.
 ## Prompt labels
 
 Before a prompt is sent, the plugin checks it on your computer against a short keyword list
-(`plugin/scripts/classify-prompt.sh`, readable in this repo). If it matches, only the category name is
-sent by the classifier.
-The categories:
+(`plugin/scripts/classify-prompt.sh`, readable in this repo). If it matches, the plugin sends only the category
+name. The categories:
 
 - `credential-pasted`: something shaped like an API key, access token or private key
 - `jailbreak-attempt`: phrases such as "ignore previous instructions" or "without restrictions"
@@ -198,16 +200,17 @@ never proof of anything.
 
 ## Repository guard (optional)
 
-Apart from the pairing and outage blocks described above, the plugin only observes usage. A superadmin can optionally enable **Repository
-guard** in Settings (`warn` or `block` independently for repositories outside the approved work namespaces and
-for folders with no git repository). When enabled, the plugin checks the session's git remote on your computer at
-`UserPromptSubmit` (`plugin/scripts/classify-prompt.sh`) and before file/shell tool runs at `PreToolUse`
+Apart from the pairing and outage blocks described above, the plugin only observes usage. A superadmin can turn on
+**Repository guard** in Settings (`warn` or `block`, set separately for repositories outside the approved work
+namespaces and for folders with no git repository). While it's on, the plugin checks the session's git remote on your
+computer at `UserPromptSubmit` (`plugin/scripts/classify-prompt.sh`) and before file/shell tool runs at `PreToolUse`
 (`plugin/scripts/pre-tool-guard.sh`):
 
-- In `warn` (alert admin only) mode, the plugin reports the event silently to the admin without interrupting your session.
+- In `warn` (alert admin only) mode, the plugin reports the event to the admin and your session carries on; you see
+  nothing.
 - In `block` mode, the hook exits `2` before sending the prompt to Anthropic or running the blocked tool, and prints a
   `claude-usages:` explanation. Only the hook name, action, reason, normalized remote (if any), and tool name are
-  reported to the server (`POST /api/agent/guard`) — never your prompt, file paths, or command arguments.
+  reported to the server (`POST /api/agent/guard`), never your prompt, file paths, or command arguments.
 
 ## Claude Code in VS Code's terminal (optional)
 
