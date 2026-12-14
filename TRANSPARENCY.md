@@ -1,8 +1,9 @@
 # What the usage monitor collects
 
 Our teams share a few Claude accounts (Team seats or logins), each used through teammates' setup tokens. This
-monitor shows admins how each account's allowance is used, so everyone keeps access and misuse can be spotted. This page lists everything the plugin on your computer
-sends. The list is enforced in code: the server keeps only the fields named here (`apps/server/src/otlp.ts`)
+monitor shows admins how each account's allowance is used, so everyone keeps access and misuse can be spotted. It
+also gives the company's performance system a monthly summary per person (see "Monthly summaries for the performance
+system"). This page lists everything the plugin on your computer sends. The list is enforced in code: the server keeps only the fields named here (`apps/server/src/otlp.ts`)
 and drops the rest on arrival.
 
 **Only the company's Claude organization.** The plugin acts only while Claude Code uses the company's Claude
@@ -64,16 +65,26 @@ Only authorized admins. Superadmins see everything. A lead sees only the people 
 (their usage, sessions, repositories, commits and alerts, and the allowance of the Claude accounts their devices use),
 and can't change anything. Leads cannot see captured content unless a superadmin explicitly turns that permission on,
 and then only their own people's. Teammates don't have
-dashboard access, and the monitor shares nothing with anyone else, with two exceptions: a superadmin can connect an
-internal Slack, Discord, or webhook channel for operational alerts such as disabled hooks or outside-repo blocks, and
-superadmins can ask Claude about the data (see "Questions superadmins ask Claude" below). How long it's kept:
+dashboard access, and the monitor shares nothing with anyone else, with three exceptions:
+
+- A superadmin can connect an internal Slack, Discord, or webhook channel for operational alerts, such as disabled
+  hooks or outside-repo blocks.
+- Superadmins can ask Claude about the data (see "Questions superadmins ask Claude" below).
+- The company's performance system (PMS, in Odoo) reads a monthly summary of each person's usage by work email (see
+  "Monthly summaries for the performance system" below).
+
+How long it's kept:
 
 - Captured content, when switched on: deleted after the content retention period (14 days by default).
 - Questions superadmins ask Claude, with the answers: deleted after the same content retention period, since the
   answers quote captured content.
 - Requests, tool and prompt events, prompt labels, Claude Code's counts and Git commits: deleted after the
   retention period set on the server (30 days by default).
-- The audit log and admin alerts (a record of admin actions, device joins, prompt label categories, and repository guard events): one year.
+- Daily totals per device: requests, sessions started, cost, active time, Claude Code's counts, models, which pipeline
+  skills ran, and each repository's share of the cost. No time limit. They are worked out from the requests before
+  those are deleted, so the monthly summaries keep working after the retention period.
+- The audit log and admin alerts (a record of admin actions, device joins, prompt label categories, repository guard
+  events, and every read by the performance system): one year.
 - Allowance readings, your device's record (hostname, OS, join IP) and the token fingerprint: no time limit.
   Removing a device stops it reporting but keeps its record; deleting it is done by the admin in the database.
 - Database backups, taken on the monitor's server before each update: the newest 10.
@@ -84,6 +95,27 @@ from restoring those records, plus an audit entry with the
 administrator, person, and record counts. Account-wide readings, independently synced Git records, and the
 existing administrative alert and audit history follow their own retention rules.
 
+## Monthly summaries for the performance system
+
+The company's performance system (PMS, in Odoo) can read one month of Claude Code usage for each person who has a
+work email here: the email you paired with. It matches you to your employee record by that email. For each month it
+gets:
+
+- Active days, sessions started and requests.
+- Active hours: time you were active in Claude Code, and time Claude was working.
+- The API-priced cost estimate, and what share of it was in work repositories, other repositories or no repository.
+- Claude Code's own counts: commits, pull requests, lines added and removed, edits accepted and rejected.
+- How much you used the company's CCR pipeline (`/ccr`, `/ccr-pm`, …): requests, sessions and days.
+- The models used, with requests and cost for each.
+
+It never gets prompts, Claude's responses, commands, file paths, diffs, captured content, repository names, session
+ids, prompt labels, guard events, flags, or the names of any other skills.
+
+A superadmin connects it with a read-only service token, created on the Admins page. The token can read these
+summaries and nothing else. Every read is in the audit log under the token's name, and revoking the token cuts the
+performance system off at once. Who can see the figures inside the PMS is decided by the PMS's own access rules, not
+by this monitor. Like the dashboard's flags, the figures show how much and where, not whether the work was good.
+
 ## Usage metadata
 
 | What | Example | Why |
@@ -91,6 +123,7 @@ existing administrative alert and audit history follow their own retention rules
 | Allowance readings from the status line | weekly 41%, resets Thu 06:00 | The account-wide meters everyone on that account draws on |
 | A one-way SHA-256 hash of the Claude account id that Claude Code attaches to each request (`user.account_uuid`). The id itself, your email and the organization id are dropped on arrival | `5f0c9e…` | Keeping each account's allowance separate when several accounts are in use |
 | Each Claude API request: model, effort, fast mode, token counts, API-priced cost estimate, duration, main conversation vs subagent | `claude-sonnet`, 12k input, 800 output | How much work each person runs |
+| The skill a request ran under: its name only for the company's CCR pipeline (`ccr`, `ccr-pm`, …); any other skill is recorded as `other` | `ccr` | How much the CCR pipeline is used |
 | Repository the session ran in (git remote, normalized) | `gitlab.com/office/api` | Work repositories vs outside work |
 | How Claude Code was started | `cli`, `sdk-cli` | Interactive use vs scripted runs |
 | Prompt events: **length only**, plus the slash command's name and source when the prompt is one | 68 characters, `/review` | Volume of asks, never their content |
