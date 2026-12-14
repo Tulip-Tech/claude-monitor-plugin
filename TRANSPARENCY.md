@@ -21,7 +21,7 @@ Every switch starts off and applies from the device's next session.
 ## Device privacy
 
 An active superadmin can link their dashboard account to their People record. For devices assigned to that person,
-the monitor discards prompt text and session telemetry outside the configured organization and team work repositories.
+the monitor discards prompt text and session telemetry outside the configured work repositories.
 It also discards session telemetry with a missing repository. Account-wide allowance readings and device heartbeats
 still contribute to monitoring. Account readings can include usage from sessions the server discarded. Repository guard
 settings still apply, and enabled tools, traces, and errors in work repositories can contain text also used in a prompt.
@@ -45,7 +45,7 @@ They're also blocked while the monitor can't be reached, unless an admin switche
   address the device sent when it asked. The pairing request itself (its codes stored only as hashes) is deleted two
   days after it expires.
 - Which company Claude account the device uses, when the monitor can't tell: Claude Code on a setup token doesn't
-  report it, so the pair page asks. You pick from account names (your team's, ones you hold or use, and shared ones),
+  report it, so the pair page asks. You pick from account names (ones you hold or use first, then the others),
   or answer that you sign in with your own Claude login or aren't sure, and nothing is stored. Your pick only tells the
   monitor which account's allowance the device's usage counts against. If Claude Code later reports an account, that
   one is used instead.
@@ -60,8 +60,10 @@ kept as long as your People record (until an admin removes or merges it).
 
 ## Who sees it
 
-Only authorized admins (superadmins across all teams, and team leads strictly for their own team). Team leads cannot
-see captured content unless a superadmin explicitly turns that permission on in Settings. Teammates don't have
+Only authorized admins. Superadmins see everything. A lead sees only the people a superadmin has assigned to them
+(their usage, sessions, repositories, commits and alerts, and the allowance of the Claude accounts their devices use),
+and can't change anything. Leads cannot see captured content unless a superadmin explicitly turns that permission on,
+and then only their own people's. Teammates don't have
 dashboard access, and the monitor shares nothing with anyone else, with two exceptions: a superadmin can connect an
 internal Slack, Discord, or webhook channel for operational alerts such as disabled hooks or outside-repo blocks, and
 superadmins can ask Claude about the data (see "Questions superadmins ask Claude" below). How long it's kept:
@@ -144,7 +146,7 @@ and says so. A superadmin can also ask for a report about one person, in which c
 person's devices and alerts about them. The question, the answer and the list of lookups are kept in the monitor
 (see above), and every question is in the audit log with who asked it. A superadmin can download an answer as a
 Markdown file; the file is outside the monitor's retention from then on, and each download is in the audit log too.
-Team leads can't use it.
+Leads can't use it.
 
 ## Prompt labels
 
@@ -164,7 +166,7 @@ never proof of anything.
 ## Repository guard (optional)
 
 Apart from the pairing and outage blocks described above, the plugin only observes usage. A superadmin can optionally enable **Repository
-guard** in Settings (`warn` or `block` independently for repositories outside the team's approved work namespaces and
+guard** in Settings (`warn` or `block` independently for repositories outside the approved work namespaces and
 for folders with no git repository). When enabled, the plugin checks the session's git remote on your computer at
 `UserPromptSubmit` (`plugin/scripts/classify-prompt.sh`) and before file/shell tool runs at `PreToolUse`
 (`plugin/scripts/pre-tool-guard.sh`):
