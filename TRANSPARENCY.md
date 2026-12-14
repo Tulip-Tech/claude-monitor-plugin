@@ -62,10 +62,13 @@ kept as long as your People record (until an admin removes or merges it).
 
 Only authorized admins (superadmins across all teams, and team leads strictly for their own team). Team leads cannot
 see captured content unless a superadmin explicitly turns that permission on in Settings. Teammates don't have
-dashboard access, and the monitor shares nothing with anyone else (unless a superadmin connects an internal Slack,
-Discord, or webhook channel for operational alerts such as disabled hooks or outside-repo blocks). How long it's kept:
+dashboard access, and the monitor shares nothing with anyone else, with two exceptions: a superadmin can connect an
+internal Slack, Discord, or webhook channel for operational alerts such as disabled hooks or outside-repo blocks, and
+superadmins can ask Claude about the data (see "Questions superadmins ask Claude" below). How long it's kept:
 
 - Captured content, when switched on: deleted after the content retention period (14 days by default).
+- Questions superadmins ask Claude, with the answers: deleted after the same content retention period, since the
+  answers quote captured content.
 - Requests, tool and prompt events, prompt labels, Claude Code's counts and Git commits: deleted after the
   retention period set on the server (30 days by default).
 - The audit log and admin alerts (a record of admin actions, device joins, prompt label categories, and repository guard events): one year.
@@ -124,6 +127,24 @@ prompts and out of files Claude reads where you can.
 **Not even with every switch on:** Claude's responses (the device explicitly turns them off), full API
 request and response bodies, your Claude account email, the raw account or organization ids (only a one-way hash of
 the account id is kept), and anything from claude.ai chat, the desktop app or mobile.
+
+## Questions superadmins ask Claude (Ask AI)
+
+When the server operator adds a Claude API key, superadmins can ask Claude free-text questions about the monitor's
+data on the dashboard's **Ask AI** page, for example who tried to switch off the plugin, or which prompts look like
+jailbreaks or abuse. Claude answers by asking the monitor for what it needs through read-only lookups: searching and
+reading captured content, repository guard events, admin alerts, prompt label counts, people and their devices, and
+sessions whose telemetry arrived while the plugin's hooks didn't run. What those lookups return goes to Anthropic's
+Claude API with the question, including the names, device names and repositories in it. Anthropic handles it under
+the company's Claude API terms.
+
+The lookups can only read what the monitor already keeps and the dashboard shows: they can't switch capture on,
+reach hidden repositories or sessions, or change anything. With prompt text off, Claude can't see what anyone wrote
+and says so. A superadmin can also ask for a report about one person, in which case every lookup covers only that
+person's devices and alerts about them. The question, the answer and the list of lookups are kept in the monitor
+(see above), and every question is in the audit log with who asked it. A superadmin can download an answer as a
+Markdown file; the file is outside the monitor's retention from then on, and each download is in the audit log too.
+Team leads can't use it.
 
 ## Prompt labels
 
