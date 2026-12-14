@@ -2,8 +2,8 @@
 
 Our teams share a few Claude accounts (Team seats or logins), each used through teammates' setup tokens. This
 monitor shows admins how each account's allowance is used, so everyone keeps access and misuse can be spotted. It
-also gives the company's performance system a monthly summary per person (see "Monthly summaries for the performance
-system"). This page lists everything the plugin on your computer sends. The list is enforced in code: the server keeps only the fields named here (`apps/server/src/otlp.ts`)
+also gives the company's performance system a monthly summary per person, and the number of days you use Claude Code
+counts toward your quarterly review score (see "Monthly summaries for the performance system"). This page lists everything the plugin on your computer sends. The list is enforced in code: the server keeps only the fields named here (`apps/server/src/otlp.ts`)
 and drops the rest on arrival.
 
 **Only the company's Claude organization.** The plugin acts only while Claude Code uses the company's Claude
@@ -116,8 +116,21 @@ ids, prompt labels, guard events, flags, or the names of any other skills.
 
 A superadmin connects it with a read-only service token, created on the Admins page. The token can read these
 summaries and nothing else. Every read is in the audit log under the token's name, and revoking the token cuts the
-performance system off at once. Who can see the figures inside the PMS is decided by the PMS's own access rules, not
-by this monitor. Like the dashboard's flags, the figures show how much and where, not whether the work was good.
+performance system off at once. Like the dashboard's flags, the figures show how much and where, not whether the work
+was good.
+
+How the PMS uses them (its own rules, set in Odoo, not by this monitor):
+
+- **One figure is scored: the days you used Claude Code.** It's a "Claude Code use" line in the CCR & AI part of your
+  quarterly score. The quarter's days are measured against a target, 10 days a month by default, and points stop
+  growing once you reach it. With the default weights, it's worth up to 5 of that part's 15 points from Intern to SE L3
+  (4 of 12 for a lead), and up to 3 of 10 at Senior levels (3 of 8 for a lead). Staff, Principal and manager levels
+  have no such line. Days are scored rather than cost, requests or lines, so using Claude Code more heavily on a day
+  earns nothing extra.
+- **Some figures are context only.** Your review pack shows sessions, days you used the CCR pipeline, the share of work
+  in work repositories, and the commits and pull requests made with Claude Code. None of them is scored. The PMS
+  doesn't keep the cost, requests, lines changed or models.
+- **Who sees them there:** your manager sees your review pack. HR and the PMS's super-admins see everyone's.
 
 ## Usage metadata
 
